@@ -25,6 +25,7 @@
 #include "usb_cmd.h"
 #include "gpio_out.h"
 #include "pwm_ctrl.h"
+#include "pcf8574.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -109,6 +110,7 @@ int main(void)
   uint32_t tick_blink = 0;
   GPIO_Out_Init();
   PWM_Ctrl_Init(&htim3);
+  PCF8574_Init(&hi2c1);
   /* USER CODE END 2 */
 
   /* Infinite loop */

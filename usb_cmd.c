@@ -2,6 +2,7 @@
 #include "usbd_cdc_if.h"
 #include "gpio_out.h"
 #include "pwm_ctrl.h"
+#include "pcf8574.h"
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -98,6 +99,39 @@ void USB_Cmd_Procesar(USB_Cmd_Handle_t *husb) {
             }
         }
     }
+    // 4. ESCANEO I2C: "I2C SCAN"
+        else if (strcmp(cmd, "I2C SCAN") == 0) {
+            PCF8574_ScanBus(resp, sizeof(resp));
+            USB_Cmd_EnviarRespuesta(resp);
+        }
+	// 5. ESCRIBIR PCF8574: "PCF WR 0x20 0x05" (acepta formato hex 0x.. o decimal)
+	else if (strncmp(cmd, "PCF WR ", 7) == 0) {
+		unsigned int addr = 0, val = 0;
+		if (sscanf(cmd + 7, "%x %x", &addr, &val) == 2) {
+			if (PCF8574_Escribir((uint8_t)addr, (uint8_t)val)) {
+				USB_Cmd_EnviarRespuesta("OK\n");
+			} else {
+				USB_Cmd_EnviarRespuesta("ERR I2C NACK al escribir PCF8574\n");
+			}
+		} else {
+			USB_Cmd_EnviarRespuesta("ERR Formato: PCF WR <0xAddr> <0xVal>\n");
+		}
+	}
+	// 6. LEER PCF8574: "PCF RD 0x20"
+	else if (strncmp(cmd, "PCF RD ", 7) == 0) {
+		unsigned int addr = 0;
+		uint8_t leido = 0;
+		if (sscanf(cmd + 7, "%x", &addr) == 1) {
+			if (PCF8574_Leer((uint8_t)addr, &leido)) {
+				snprintf(resp, sizeof(resp), "OK 0x%02X\n", leido);
+				USB_Cmd_EnviarRespuesta(resp);
+			} else {
+				USB_Cmd_EnviarRespuesta("ERR I2C NACK al leer PCF8574\n");
+			}
+		} else {
+			USB_Cmd_EnviarRespuesta("ERR Formato: PCF RD <0xAddr>\n");
+		}
+	}
     else {
         snprintf(resp, sizeof(resp), "ERR Comando invalido: %s\n", cmd);
         USB_Cmd_EnviarRespuesta(resp);
