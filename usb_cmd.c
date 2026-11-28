@@ -3,6 +3,7 @@
 #include "gpio_out.h"
 #include "pwm_ctrl.h"
 #include "pcf8574.h"
+#include "adc_acq.h"
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -130,6 +131,46 @@ void USB_Cmd_Procesar(USB_Cmd_Handle_t *husb) {
 			}
 		} else {
 			USB_Cmd_EnviarRespuesta("ERR Formato: PCF RD <0xAddr>\n");
+		}
+	}
+    // 7. LECTURA ÚNICA ADC: "ADC RD 0"
+	else if (strncmp(cmd, "ADC RD ", 7) == 0) {
+		int canal = -1;
+		uint16_t crudo = 0;
+		float volt = 0.0f;
+		if (sscanf(cmd + 7, "%d", &canal) == 1 && ADC_Acq_LeerUnico((uint8_t)canal, &crudo, &volt)) {
+			snprintf(resp, sizeof(resp), "OK %u %.2f\n", crudo, volt);
+			USB_Cmd_EnviarRespuesta(resp);
+		} else {
+			USB_Cmd_EnviarRespuesta("ERR Canal ADC invalido (use 0 o 1)\n");
+		}
+	}
+	// 8. STREAMING CONTINUO ADC: "ADC STREAM 0 100"
+	else if (strncmp(cmd, "ADC STREAM ", 11) == 0) {
+		int canal = -1;
+		unsigned long ms = 0;
+		if (sscanf(cmd + 11, "%d %lu", &canal, &ms) == 2 &&
+			ADC_Acq_IniciarStream((uint8_t)canal, (uint32_t)ms)) {
+			USB_Cmd_EnviarRespuesta("OK\n");
+		} else {
+			USB_Cmd_EnviarRespuesta("ERR Formato: ADC STREAM <0|1> <ms 10-60000>\n");
+		}
+	}
+	// 9. DETENER STREAMING ADC: "ADC STOP"
+	else if (strcmp(cmd, "ADC STOP") == 0) {
+		ADC_Acq_DetenerStream();
+		USB_Cmd_EnviarRespuesta("OK\n");
+	}
+	// 10. BLOQUE PARA FFT: "ADC BLOCK 0 512 1000"
+	else if (strncmp(cmd, "ADC BLOCK ", 10) == 0) {
+		int canal = -1;
+		unsigned int n_muestras = 0;
+		unsigned long fs = 0;
+		if (sscanf(cmd + 10, "%d %u %lu", &canal, &n_muestras, &fs) == 3 &&
+			ADC_Acq_IniciarBloqueFFT((uint8_t)canal, (uint16_t)n_muestras, (uint32_t)fs)) {
+			// No enviamos OK aquí porque el callback enviará directamente "DATA <N> <fs> v1..."
+		} else {
+			USB_Cmd_EnviarRespuesta("ERR Formato: ADC BLOCK <0|1> <256|512|1024> <fs Hz>\n");
 		}
 	}
     else {

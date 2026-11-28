@@ -26,6 +26,7 @@
 #include "gpio_out.h"
 #include "pwm_ctrl.h"
 #include "pcf8574.h"
+#include "adc_acq.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -111,6 +112,7 @@ int main(void)
   GPIO_Out_Init();
   PWM_Ctrl_Init(&htim3);
   PCF8574_Init(&hi2c1);
+  ADC_Acq_Init(&hadc1, &htim2);
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -125,6 +127,8 @@ int main(void)
 
     // Atiende cualquier comando completo que haya llegado por USB
     USB_Cmd_Procesar(&miUSB);
+
+    ADC_Acq_Procesar();
 
     /* USER CODE END WHILE */
 
@@ -416,7 +420,9 @@ static void MX_GPIO_Init(void)
 }
 
 /* USER CODE BEGIN 4 */
-
+void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim) {
+    ADC_Acq_TimerCallback(htim);
+}
 /* USER CODE END 4 */
 
 /**
